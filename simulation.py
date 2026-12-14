@@ -41,6 +41,39 @@ class Road:
             
         print()
 
+class Traffic_light:
+    colors = ["red", "orange", "green", "orange"]
+    def change_state2(self):
+        self.state = self.color[i+1]
+
+
+    def __init__(self, position, green_duration=10, orange_duration=4, red_duration=10, initial_state="red"):
+        self.position=position
+        self.green_duration=green_duration
+        self.orange_duration=orange_duration
+        self.red_duration=red_duration
+        self.state=initial_state
+        self.timer = 0
+        self.limit = 10
+
+    def update(self,dt):
+        self.timer+=dt
+        if self.timer >= self.limit:
+            self.change_state()
+            self.timer = 0
+    
+    def change_state(self):
+        if self.state == "green":
+            self.state = "orange"
+            self.limit = self.orange_duration
+        elif self.state == "orange":
+            self.state = "red"
+            self.limit = self.red_duration
+        elif self.state == "red":
+            self.state = "green"
+            self.limit = self.green_duration
+        print(f"traffic light = {self.state}".upper())
+    
 # region Vozidla
 class Vehicle:
     w = 2.5 #width
@@ -75,6 +108,10 @@ road1 = Road(length=1000)
 all_roads = []
 all_roads.append(road1)
 
+trfl1 = Traffic_light(position=500)
+all_traffic_lights=[]
+all_traffic_lights.append(trfl1)
+
 vehicle_types = [Bus, Car, Motorbike, Truck]
 all_vehicles = []
 
@@ -97,6 +134,9 @@ while t <= t_max:
         
     for road in all_roads:
         road.step(dt)
+
+    for ligth in all_traffic_lights:
+        ligth.update(dt)
     
     t+=dt    
 #for u in road1.road_list:
