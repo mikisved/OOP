@@ -3,10 +3,11 @@ print("Simulator simulatoruje")
 
 from dataclasses import dataclass
 
+import csv
 t = 0
-t_max = 60
+t_max = 90
 dt = 1
-spawn = 10 #spawn rate, perioda generování vozů, při vysokém ratu nikdy nevznikne bezpečný odstup vozidel
+spawn = 20 #spawn rate, perioda generování vozů, při vysokém ratu nikdy nevznikne bezpečný odstup vozidel
 
 class Road:
     def __init__(self, length):
@@ -24,7 +25,7 @@ class Road:
         #enumerate(self.road_list[:]) #alternativa k "i", ale jeste tomu tolik nerozumim, zaloha
         i=0
         for u in self.road_list[:]: #[:] vytváříí kopii, protože pak při smazání vozu dojde k posunu indexů a v ten moment se jedno vozidlo přeskočí
-            print(f"{u.name} = {u.x:.1f}; {u.v:.1f}/{u.v_max:.1f}", end =", ")
+            print(f"{u.name} = {u.x:.1f}; {u.v:.1f}/{u.v_max:.1f}; {u.a:.1f}", end =", ")
             safe_gap = u.v * 2 #běžně se doporučuje rozestup alespoň 2 vteřiny
             
             if i==0:
@@ -33,14 +34,31 @@ class Road:
                 ahead = self.road_list[i-1]
                 if (safe_gap > (ahead.x - ahead.l - u.x)):
                     u.v_max = ahead.v
+                else:
+                    u.v_max = u.base_v_max
 
             for w in self.traffic_light_list:
-                if w.state != "green" and w.position - 50 < u.x < w.position - 10: #lepší by byla proměnná vzdálenost, ale zase to nejde jen jednouše svázat s rychlostí (nad, pod, nad, pod...), zatím řešeno konstantou
-                    if u.v >= 0:
-                        #u.a = - u.a_brake
-                        u.a = - (w.position - u.x )/(30)
-                    else:
+                brake = w.position - 50 #lepší by byla proměnná vzdálenost, ale zase to nejde jen jednouše svázat s rychlostí (nad, pod, nad, pod...), zatím řešeno konstantou
+                #brake = w.position - ((u.v)^2 / (2*abs(a_brake)))*2
+                go = w.position - u.v * w.orange_duration/1.2
+                if w.state_index == 3 and w.change == 1 and brake <= u.x < go: 
+                    if u.x >= go:
+                        u.state = "go"
+                    else: 
+
+                        u.state = "stop"
+                        u.a = - (w.position - u.x )/(20)
+
+                if w.state_index == 3:
+                    if u.state == "stop":
+                        u.a = - (w.position - u.x )/(20)
+                
+                elif w.state_index != 2 and brake <= u.x:
+                    if (u.x < w.position) and (abs(w.position - u.x) < u.l*1.5):
                         u.a = 0
+                        u.v = 0
+                    else:
+                        u.a = min (-u.a_min,-(w.position - u.x )/(20))
                 else:
                     u.a = u.a_max
 
@@ -55,7 +73,7 @@ class Road:
 class Traffic_light:
     #timer = 0 # redundant, teoreticky by tady mohl být, ale byl by sdílený pro všechny vytvořené semafory, dokud by nevznikla instanční proměnná (která vznikne např při update... self.timer+=dt)
     states = ["red", "orange", "green", "orange"] #pokus o zmenšení počtu "self.", ale zatím to nevyšlo
-    def __init__(self, position, green_duration=10, orange_duration=4, red_duration=10, initial_state="red"):
+    def __init__(self, position, green_duration=10, orange_duration=5, red_duration=20, initial_state="red"):
         self.position=position
         self.green_duration=green_duration
         self.orange_duration=orange_duration
@@ -65,6 +83,7 @@ class Traffic_light:
         self.state = self.states[self.state_index]
 
         self.timer = 0
+        self.change = 0
         self.limit = self.duration_for_state(self.state)
 
     def duration_for_state(self, state):
@@ -79,6 +98,8 @@ class Traffic_light:
         if self.timer >= self.limit:
             self.change_state()
             self.timer = 0
+            self.change = 1
+        else: self.change = 0
         self.timer+=dt
     
     def change_state(self):
@@ -94,6 +115,7 @@ class Vehicle:
     l = 12  #length
     a_max = 2 / 3.6 #acceleration
     a_brake = 10 / 3.6
+    a_min = 1
     v_max = 30 / 3.6 #maximum velocity
     v_min = 0
     base_v_max = 30 / 3.6 #pro opětovná zrychlení
@@ -101,6 +123,8 @@ class Vehicle:
         self.name=name
         self.x=x
         self.v=v
+        self.a=self.a_max
+        self.state = "go"
 
     def move(self, dt):
         self.v = min(self.v+self.a*dt, self.v_max)
@@ -126,7 +150,7 @@ road1 = Road(length=1000)
 all_roads = []
 all_roads.append(road1)
 
-trfl1 = Traffic_light(position=200)
+trfl1 = Traffic_light(position=200, green_duration=20, red_duration=10)
 road1.traffic_light_list.append(trfl1)
 all_traffic_lights=[]
 all_traffic_lights.append(trfl1)
@@ -146,19 +170,36 @@ def factory(index):
     # road1.road_list.append(new_vehicle) #redundance, takto lze také přidávat prvky do seznamu, ale při větších projektech to je nepřehledné
 
 i=2
-while t <= t_max:
-    print("\nt =", t)
-    if t%spawn == 0:
-        i+=1
-        factory(i)
-        
-    for road in all_roads:
-        road.step(dt)
+with open("simulation_log.csv", mode="w", newline="", encoding="utf-8") as f:
+    writer = csv.writer(f, delimiter=";")
+    writer.writerow(["t", "light_pos", "light_state", "vehicle", "x", "v", "v_max", "a", "status"])
 
-    for ligth in all_traffic_lights:
-        ligth.update(dt)
-    
-    t+=dt    
+    while t <= t_max:
+        print("\nt =", t)
+        if t%spawn == 0:
+            i+=1
+            factory(i)
+
+        for ligth in all_traffic_lights:
+            ligth.update(dt)
+
+        for road in all_roads:
+            road.step(dt)    
+
+        for u in road1.road_list:
+            writer.writerow([
+                round(t, 1),
+                trfl1.position,
+                trfl1.state,
+                u.name,
+                round(u.x, 1),
+                round(u.v, 1),
+                round(u.v_max, 1),
+                round(u.a, 1),
+                u.state,
+            ])
+
+        t+=dt    
 #for u in road1.road_list:
  #   print(f"{u.name} =", u.x, end =", ")
     
