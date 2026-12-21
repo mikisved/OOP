@@ -21,7 +21,53 @@ class Road:
     def remove_vehicle(self, u):
         self.road_list.remove(u) #remove však není z kopie, to je důležité... jinak by to nedávalo smysl
 
+    def get_next_light(self, vehicle): 
+        nearest_light = None
+        nearest_position = float("inf")
+        for w in self.traffic_light_list:
+            if w.position > vehicle.x:
+                if w.position < nearest_position:
+                    nearest_light = w
+                    nearest_position = w.position
+        return nearest_light
+        
+        #region sub
+        """
+        lights_ahead = [w for w in self.traffic_light_list if w.position > vehicle.x]
+        if not lights_ahead:
+            return None
+        return min(lights_ahead, key=lambda w: w.position)
+        """
+        # endregion
     def step(self, dt):
+        i = 0
+        vrl = self.road_list[:]#[:] vytváříí kopii, protože pak při smazání vozu dojde k posunu indexů a v ten moment se jedno vozidlo přeskočí # vrl = vehicle_road_list
+        for u in vrl: 
+            if i > 0:
+                ahead = vrl[i-1]
+            else: 
+                ahead = None
+
+            next_light = self.get_next_light(u)
+            u.update(dt, ahead, next_light)
+
+            if u.x > self.length:
+                self.remove_vehicle(u)
+            i+=1
+        #region
+        """
+        for i, u in enumerate(self.road_list[:]):
+            ahead = self.road_list[i - 1] if i > 0 else None
+            next_light = self.get_next_light(u)
+
+            u.update(dt, ahead, next_light)
+
+            if u.x > self.length:
+                self.remove_vehicle(u)
+        """
+        #endregion
+
+        """
         #enumerate(self.road_list[:]) #alternativa k "i", ale jeste tomu tolik nerozumim, zaloha
         i=0
         for u in self.road_list[:]: #[:] vytváříí kopii, protože pak při smazání vozu dojde k posunu indexů a v ten moment se jedno vozidlo přeskočí
@@ -69,6 +115,7 @@ class Road:
             i+=1
             
         print()
+        """
 
 class Traffic_light:
     #timer = 0 # redundant, teoreticky by tady mohl být, ale byl by sdílený pro všechny vytvořené semafory, dokud by nevznikla instanční proměnná (která vznikne např při update... self.timer+=dt)
@@ -131,6 +178,49 @@ class Vehicle:
         self.v = max (self.v, self.v_min)
         self.x += self.v*dt
 
+    def vehicle_ahead_velocity(self, ahead):
+        if ahead is None:
+            return self.a_max
+        safe_gap = self.v * 2 #běžně se doporučuje rozestup alespoň 2 vteřiny  
+        gap = ahead.x - ahead.l - self.x
+        if gap < safe_gap:
+            return (ahead.v - self.v)/2
+
+        return self.a_max   
+
+    def traffic_light_velocity(self, next_light):
+        if next_light is None:
+            return self.a_max
+
+        brake = next_light.position - 50
+        go = next_light.position - self.v * next_light.orange_duration/1.5
+
+        if next_light.state_index == 2: #or self.x < brake
+            self.state = "go"
+        elif (next_light.state_index != 2) and (brake <= self.x):
+            self.state = "stop"
+            if (next_light.state_index == 3) and (next_light.change == 1) and self.x > go:
+                self.state = "go"
+
+        if self.state == "go":
+            return self.a_max
+        else:
+            return -(self.v**2) / (2*(next_light.position - self.x))
+            #(2*(next_light.position - self.x - self.v/dt) / (dt)**2)
+
+    def update(self, dt, ahead, next_light):
+        a_free = self.a_max
+
+        a_vehicle = self.vehicle_ahead_velocity(ahead)
+
+        a_light = self.traffic_light_velocity(next_light)
+
+        self.a = min(a_free, a_vehicle, a_light)
+
+        self.move(dt)
+
+    #region vehicle_types
+
 class Bus(Vehicle):
     pass #potřeba pass, jinak error
 
@@ -144,6 +234,7 @@ class Motorbike(Vehicle):
 
 class Truck(Vehicle):
     a_max = 1/3.6
+    #endregion 
 #endregion
 
 road1 = Road(length=1000)
@@ -152,9 +243,11 @@ all_roads.append(road1)
 
 trfl1 = Traffic_light(position=200, green_duration=20, red_duration=10)
 road1.traffic_light_list.append(trfl1)
+#trfl2 = Traffic_light(position=500, green_duration=20, red_duration=10)
+#road1.traffic_light_list.append(trfl2)
 all_traffic_lights=[]
 all_traffic_lights.append(trfl1)
-
+#all_traffic_lights.append(trfl2)
 
 vehicle_types = [Bus, Car, Motorbike, Truck]
 all_vehicles = []
