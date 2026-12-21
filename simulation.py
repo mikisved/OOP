@@ -1,14 +1,13 @@
-#this is a first line of code for traffic simulation 
-print("Simulator simulatoruje")
-
-from dataclasses import dataclass
-
+# ==========================================
+# 1. IMPORTY
+# ==========================================
 import csv
-t = 0
-t_max = 90
-dt = 1
-spawn = 20 #spawn rate, perioda generování vozů, při vysokém ratu nikdy nevznikne bezpečný odstup vozidel
+from dataclasses import dataclass
+#from datetime import datetime #pro případ, že nechceme přepisovat stále jeden csv soubor, ale vytvořit další s časovým názvem.
 
+# ==========================================
+# 2. TŘÍDY (model simulace)
+# ==========================================
 class Road:
     def __init__(self, length):
         self.length = length
@@ -54,6 +53,9 @@ class Road:
             if u.x > self.length:
                 self.remove_vehicle(u)
             i+=1
+        for w in self.traffic_light_list:
+            w.update(dt, self.road_list)
+
         #region
         """
         for i, u in enumerate(self.road_list[:]):
@@ -66,56 +68,6 @@ class Road:
                 self.remove_vehicle(u)
         """
         #endregion
-
-        """
-        #enumerate(self.road_list[:]) #alternativa k "i", ale jeste tomu tolik nerozumim, zaloha
-        i=0
-        for u in self.road_list[:]: #[:] vytváříí kopii, protože pak při smazání vozu dojde k posunu indexů a v ten moment se jedno vozidlo přeskočí
-            print(f"{u.name} = {u.x:.1f}; {u.v:.1f}/{u.v_max:.1f}; {u.a:.1f}", end =", ")
-            safe_gap = u.v * 2 #běžně se doporučuje rozestup alespoň 2 vteřiny
-            
-            if i==0:
-                u.v_max=u.base_v_max
-            else:
-                ahead = self.road_list[i-1]
-                if (safe_gap > (ahead.x - ahead.l - u.x)):
-                    u.v_max = ahead.v
-                else:
-                    u.v_max = u.base_v_max
-
-            for w in self.traffic_light_list:
-                brake = w.position - 50 #lepší by byla proměnná vzdálenost, ale zase to nejde jen jednouše svázat s rychlostí (nad, pod, nad, pod...), zatím řešeno konstantou
-                #brake = w.position - ((u.v)^2 / (2*abs(a_brake)))*2
-                go = w.position - u.v * w.orange_duration/1.2
-                if w.state_index == 3 and w.change == 1 and brake <= u.x < go: 
-                    if u.x >= go:
-                        u.state = "go"
-                    else: 
-
-                        u.state = "stop"
-                        u.a = - (w.position - u.x )/(20)
-
-                if w.state_index == 3:
-                    if u.state == "stop":
-                        u.a = - (w.position - u.x )/(20)
-                
-                elif w.state_index != 2 and brake <= u.x:
-                    if (u.x < w.position) and (abs(w.position - u.x) < u.l*1.5):
-                        u.a = 0
-                        u.v = 0
-                    else:
-                        u.a = min (-u.a_min,-(w.position - u.x )/(20))
-                else:
-                    u.a = u.a_max
-
-            u.move(dt)
-
-            if u.x > self.length:
-                self.remove_vehicle(u)
-            i+=1
-            
-        print()
-        """
 
 class Traffic_light:
     #timer = 0 # redundant, teoreticky by tady mohl být, ale byl by sdílený pro všechny vytvořené semafory, dokud by nevznikla instanční proměnná (která vznikne např při update... self.timer+=dt)
@@ -141,7 +93,7 @@ class Traffic_light:
         if state == "green":
             return self.green_duration
 
-    def update(self,dt):
+    def update(self,dt, vehicles):
         if self.timer >= self.limit:
             self.change_state()
             self.timer = 0
@@ -154,6 +106,33 @@ class Traffic_light:
         self.state = self.states[self.state_index]
         self.limit = self.duration_for_state(self.state)
         print(f"traffic light = {self.state}".upper())
+
+class Traffic_light_itelligent(Traffic_light):
+    def __init__(self, position, detect_distance=80, **kwargs): #kwargs je takový koš pro zbytek parametrů, abych je nemusel 2x vypisovat
+        super().__init__(position, **kwargs) #když zavolám init v potomkovi, tak se nezačne rodičovský... takže buďto můžu přepsat vše z rodiče, nebo tímto zahájit také rodičovský init
+        self.detect_distance = detect_distance
+
+    def is_bus_approaching(self, vehicles):
+            if not vehicles:
+                return False
+            for v in vehicles:
+                dist = self.position - v.x
+                if isinstance(v, Bus) and 0 < dist <= self.detect_distance: #je vehicle bus?
+                    return True
+            return False
+
+    def update(self,dt, vehicles = None):
+        bus_near = self.is_bus_approaching(vehicles)
+        if self.state_index == 2 and bus_near: 
+            self.change = 0 #pozdrží zelenou
+            self.timer += dt #aby se tím zbytečně neprodlužoval čas zelené i po průjezdu busu
+        elif self.state_index == 0 and bus_near:
+            self.change_state() #zkrátí červenou
+            self.timer = 0
+            self.change = 1
+        else:
+            super().update(dt, vehicles) #když ani jedno, zavolá rodičovský update, tedy časový cyklus.
+            #teoreticky by šlo přepsat časovač s rodiče, ale toto je pokročilejší.
 
 
 # region Vozidla
@@ -237,22 +216,9 @@ class Truck(Vehicle):
     #endregion 
 #endregion
 
-road1 = Road(length=1000)
-all_roads = []
-all_roads.append(road1)
-
-trfl1 = Traffic_light(position=200, green_duration=20, red_duration=10)
-road1.traffic_light_list.append(trfl1)
-#trfl2 = Traffic_light(position=500, green_duration=20, red_duration=10)
-#road1.traffic_light_list.append(trfl2)
-all_traffic_lights=[]
-all_traffic_lights.append(trfl1)
-#all_traffic_lights.append(trfl2)
-
-vehicle_types = [Bus, Car, Motorbike, Truck]
-all_vehicles = []
-
-
+# ==========================================
+# 3. POMOCNÉ FUNKCE
+# ==========================================
 def factory(index):
     new_vehicle_type=vehicle_types[index % len(vehicle_types)]
     first_letter = new_vehicle_type.__name__[0].upper()
@@ -262,10 +228,45 @@ def factory(index):
     road1.add_vehicle(new_vehicle)
     # road1.road_list.append(new_vehicle) #redundance, takto lze také přidávat prvky do seznamu, ale při větších projektech to je nepřehledné
 
+# ==========================================
+# 4. NASTAVENÍ A BĚH SIMULACE
+# ==========================================
+t = 0
+t_max = 150
+dt = 1
+spawn = 20 #spawn rate, perioda generování vozů, při vysokém ratu nikdy nevznikne bezpečný odstup vozidel
+
+road1 = Road(length=1000)
+all_roads = []
+all_roads.append(road1)
+
+trfl1 = Traffic_light(position=200, green_duration=20, red_duration=10)
+road1.traffic_light_list.append(trfl1)
+trfl2 = Traffic_light_itelligent(position=500, detect_distance=100, green_duration=20, red_duration=40)
+road1.traffic_light_list.append(trfl2)
+all_traffic_lights=[]
+all_traffic_lights.append(trfl1)
+all_traffic_lights.append(trfl2)
+
+vehicle_types = [Bus, Car, Motorbike, Truck]
+all_vehicles = []
+
 i=2
-with open("simulation_log.csv", mode="w", newline="", encoding="utf-8") as f:
+#filename = f"simulation_{datetime.now().strftime('%H-%M-%S')}.csv" #viz import
+filename = "simulation_log.csv"
+with open(filename, mode="w", newline="", encoding="utf-8") as f:
     writer = csv.writer(f, delimiter=";")
-    writer.writerow(["t", "light_pos", "light_state", "vehicle", "x", "v", "v_max", "a", "status"])
+
+    header = ["t"]
+    i = 1
+    for w in road1.traffic_light_list:
+        header.append(f"TL{i}_pos")
+        header.append(f"TL{i}_state")
+        header.append(f"TL{i}_timer")
+        i += 1
+    header = header + ["vehicle", "x", "v", "v_max", "a", "state"]
+    writer.writerow(header)
+    #writer.writerow(["t", "light_pos", "light_state", "light_timer", "light_pos", "light_state", "light_timer", "vehicle", "x", "v", "v_max", "a", "status"])
 
     while t <= t_max:
         print("\nt =", t)
@@ -273,17 +274,22 @@ with open("simulation_log.csv", mode="w", newline="", encoding="utf-8") as f:
             i+=1
             factory(i)
 
-        for ligth in all_traffic_lights:
-            ligth.update(dt)
+        #for ligth in all_traffic_lights:
+        #    ligth.update(dt)
 
         for road in all_roads:
             road.step(dt)    
 
+        lights_data = []
+        for w in road1.traffic_light_list:
+            lights_data.append(w.position)
+            lights_data.append(w.state)
+            lights_data.append(w.timer)
+
         for u in road1.road_list:
             writer.writerow([
-                round(t, 1),
-                trfl1.position,
-                trfl1.state,
+                round(t, 1)
+                ] + lights_data + [
                 u.name,
                 round(u.x, 1),
                 round(u.v, 1),
