@@ -12,6 +12,7 @@ class Road:
     def __init__(self, length):
         self.length = length
         self.road_list=[]
+        self.traffic_light_list=[]
 
     def add_vehicle(self, new_vehicle):
         self.road_list.append(new_vehicle)
@@ -23,7 +24,7 @@ class Road:
         #enumerate(self.road_list[:]) #alternativa k "i", ale jeste tomu tolik nerozumim, zaloha
         i=0
         for u in self.road_list[:]: #[:] vytváříí kopii, protože pak při smazání vozu dojde k posunu indexů a v ten moment se jedno vozidlo přeskočí
-            print(f"{u.name} = {u.x}; {u.v}/{u.v_max:.1f}", end =", ")
+            print(f"{u.name} = {u.x:.1f}; {u.v:.1f}/{u.v_max:.1f}", end =", ")
             safe_gap = u.v * 2 #běžně se doporučuje rozestup alespoň 2 vteřiny
             
             if i==0:
@@ -32,6 +33,16 @@ class Road:
                 ahead = self.road_list[i-1]
                 if (safe_gap > (ahead.x - ahead.l - u.x)):
                     u.v_max = ahead.v
+
+            for w in self.traffic_light_list:
+                if w.state != "green" and w.position - 50 < u.x < w.position - 10: #lepší by byla proměnná vzdálenost, ale zase to nejde jen jednouše svázat s rychlostí (nad, pod, nad, pod...), zatím řešeno konstantou
+                    if u.v >= 0:
+                        #u.a = - u.a_brake
+                        u.a = - (w.position - u.x )/(30)
+                    else:
+                        u.a = 0
+                else:
+                    u.a = u.a_max
 
             u.move(dt)
 
@@ -42,45 +53,50 @@ class Road:
         print()
 
 class Traffic_light:
-    colors = ["red", "orange", "green", "orange"]
-    def change_state2(self):
-        self.state = self.color[i+1]
-
-
+    #timer = 0 # redundant, teoreticky by tady mohl být, ale byl by sdílený pro všechny vytvořené semafory, dokud by nevznikla instanční proměnná (která vznikne např při update... self.timer+=dt)
+    states = ["red", "orange", "green", "orange"] #pokus o zmenšení počtu "self.", ale zatím to nevyšlo
     def __init__(self, position, green_duration=10, orange_duration=4, red_duration=10, initial_state="red"):
         self.position=position
         self.green_duration=green_duration
         self.orange_duration=orange_duration
         self.red_duration=red_duration
-        self.state=initial_state
+
+        self.state_index = self.states.index(initial_state) if initial_state in self.states else 0
+        self.state = self.states[self.state_index]
+
         self.timer = 0
-        self.limit = 10
+        self.limit = self.duration_for_state(self.state)
+
+    def duration_for_state(self, state):
+        if state == "red":
+            return self.red_duration
+        if state == "orange":
+            return self.orange_duration
+        if state == "green":
+            return self.green_duration
 
     def update(self,dt):
-        self.timer+=dt
         if self.timer >= self.limit:
             self.change_state()
             self.timer = 0
+        self.timer+=dt
     
     def change_state(self):
-        if self.state == "green":
-            self.state = "orange"
-            self.limit = self.orange_duration
-        elif self.state == "orange":
-            self.state = "red"
-            self.limit = self.red_duration
-        elif self.state == "red":
-            self.state = "green"
-            self.limit = self.green_duration
+        self.state_index = (self.state_index+1) % len(self.states)
+        self.state = self.states[self.state_index]
+        self.limit = self.duration_for_state(self.state)
         print(f"traffic light = {self.state}".upper())
-    
+
+
 # region Vozidla
 class Vehicle:
     w = 2.5 #width
     l = 12  #length
-    a = 2 #acceleration
-    v_max = 30 #maximum velocity
-    base_v_max = 30 #pro opětovná zrychlení
+    a_max = 2 / 3.6 #acceleration
+    a_brake = 10 / 3.6
+    v_max = 30 / 3.6 #maximum velocity
+    v_min = 0
+    base_v_max = 30 / 3.6 #pro opětovná zrychlení
     def __init__(self, name, x=0, v=0):
         self.name=name
         self.x=x
@@ -88,29 +104,33 @@ class Vehicle:
 
     def move(self, dt):
         self.v = min(self.v+self.a*dt, self.v_max)
+        self.v = max (self.v, self.v_min)
         self.x += self.v*dt
 
 class Bus(Vehicle):
     pass #potřeba pass, jinak error
 
 class Car(Vehicle):
-    l = 4
+    l = 4 #toto nepřepíše délku všech Vehicle, ale pro všechny Car. Každé vytvořené Car "odkazuje" na stejnou proměnnou l, nevytvoří se instanční proměnná.
 
 class Motorbike(Vehicle):
     w = 1
     l = 2
+    a_max = 4/3.6
 
 class Truck(Vehicle):
-    a = 1
+    a_max = 1/3.6
 #endregion
 
 road1 = Road(length=1000)
 all_roads = []
 all_roads.append(road1)
 
-trfl1 = Traffic_light(position=500)
+trfl1 = Traffic_light(position=200)
+road1.traffic_light_list.append(trfl1)
 all_traffic_lights=[]
 all_traffic_lights.append(trfl1)
+
 
 vehicle_types = [Bus, Car, Motorbike, Truck]
 all_vehicles = []
