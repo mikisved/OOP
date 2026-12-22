@@ -4,6 +4,8 @@
 import csv
 from dataclasses import dataclass
 #from datetime import datetime #pro případ, že nechceme přepisovat stále jeden csv soubor, ale vytvořit další s časovým názvem.
+import matplotlib.pyplot as plt
+from matplotlib.animation import PillowWriter
 
 # ==========================================
 # 2. TŘÍDY (model simulace)
@@ -235,6 +237,7 @@ t = 0
 t_max = 150
 dt = 1
 spawn = 20 #spawn rate, perioda generování vozů, při vysokém ratu nikdy nevznikne bezpečný odstup vozidel
+i=2 #typ prvního vytvořeného vehicle
 
 road1 = Road(length=1000)
 all_roads = []
@@ -251,54 +254,75 @@ all_traffic_lights.append(trfl2)
 vehicle_types = [Bus, Car, Motorbike, Truck]
 all_vehicles = []
 
-i=2
+plt.ion()
+fig, ax = plt.subplots(figsize=(10, 3))
+
 #filename = f"simulation_{datetime.now().strftime('%H-%M-%S')}.csv" #viz import
 filename = "simulation_log.csv"
-with open(filename, mode="w", newline="", encoding="utf-8") as f:
-    writer = csv.writer(f, delimiter=";")
+gif_writer = PillowWriter(fps=10)
+with gif_writer.saving(fig, "simulace.gif", dpi=100):
+    with open(filename, mode="w", newline="", encoding="utf-8") as f:
+        csv_writer = csv.writer(f, delimiter=";")
 
-    header = ["t"]
-    i = 1
-    for w in road1.traffic_light_list:
-        header.append(f"TL{i}_pos")
-        header.append(f"TL{i}_state")
-        header.append(f"TL{i}_timer")
-        i += 1
-    header = header + ["vehicle", "x", "v", "v_max", "a", "state"]
-    writer.writerow(header)
-    #writer.writerow(["t", "light_pos", "light_state", "light_timer", "light_pos", "light_state", "light_timer", "vehicle", "x", "v", "v_max", "a", "status"])
-
-    while t <= t_max:
-        print("\nt =", t)
-        if t%spawn == 0:
-            i+=1
-            factory(i)
-
-        #for ligth in all_traffic_lights:
-        #    ligth.update(dt)
-
-        for road in all_roads:
-            road.step(dt)    
-
-        lights_data = []
+        header = ["t"]
+        i = 1
         for w in road1.traffic_light_list:
-            lights_data.append(w.position)
-            lights_data.append(w.state)
-            lights_data.append(w.timer)
+            header.append(f"TL{i}_pos")
+            header.append(f"TL{i}_state")
+            header.append(f"TL{i}_timer")
+            i += 1
+        header = header + ["vehicle", "x", "v", "v_max", "a", "state"]
+        csv_writer.writerow(header)
+        #writer.writerow(["t", "light_pos", "light_state", "light_timer", "light_pos", "light_state", "light_timer", "vehicle", "x", "v", "v_max", "a", "status"])
 
-        for u in road1.road_list:
-            writer.writerow([
-                round(t, 1)
-                ] + lights_data + [
-                u.name,
-                round(u.x, 1),
-                round(u.v, 1),
-                round(u.v_max, 1),
-                round(u.a, 1),
-                u.state,
-            ])
+        while t <= t_max:
+            print("\nt =", t)
+            if t%spawn == 0:
+                i+=1
+                factory(i)
 
-        t+=dt    
-#for u in road1.road_list:
- #   print(f"{u.name} =", u.x, end =", ")
+            #for ligth in all_traffic_lights:
+            #    ligth.update(dt)
+
+            for road in all_roads:
+                road.step(dt)    
+
+            lights_data = []
+            for w in road1.traffic_light_list:
+                lights_data.append(w.position)
+                lights_data.append(w.state)
+                lights_data.append(w.timer)
+
+            for u in road1.road_list:
+                csv_writer.writerow([
+                    round(t, 1)
+                    ] + lights_data + [
+                    u.name,
+                    round(u.x, 1),
+                    round(u.v, 1),
+                    round(u.v_max, 1),
+                    round(u.a, 1),
+                    u.state,
+                ])
+            
+            ax.clear()
+            ax.axhline(0, color="gray", linewidth=2)
+
+            for w in road1.traffic_light_list:
+                ax.scatter(w.position, 0.25, color=w.state, s=150)
+
+            for u in road1.road_list:
+                ax.scatter(u.x, 0, color="black", s=80)
+                ax.text(u.x, -0.25, u.name, ha="center", fontsize=8)
+
+            ax.set_xlim(0, road1.length)
+            ax.set_ylim(-0.6, 0.6)
+            ax.set_title(f"t = {t:.1f} s")
+
+            gif_writer.grab_frame()
+            plt.pause(0.05)
+
+            t+=dt   
+plt.ioff()
+plt.show() 
     
