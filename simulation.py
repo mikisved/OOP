@@ -238,7 +238,7 @@ t = 0
 t_max = 150
 dt = 1
 spawn = 20 #spawn rate, perioda generování vozů, při vysokém ratu nikdy nevznikne bezpečný odstup vozidel
-i=2 #typ prvního vytvořeného vehicle
+i=0 #i+1 je typ prvního vytvořeného vehicle
 
 all_roads = []
 road1 = Road(length=1000)
@@ -269,13 +269,13 @@ with mp4_writer.saving(fig, "simulace.mp4", dpi=100):
         csv_writer = csv.writer(f, delimiter=";")
 
         header = ["t"]
-        i = 1
+        j = 1
         for w in road1.traffic_light_list:
-            header.append(f"TL{i}_pos")
-            header.append(f"TL{i}_state")
-            header.append(f"TL{i}_timer")
-            i += 1
-        header = header + ["vehicle", "x", "v", "v_max", "a", "state"]
+            header.append(f"TL{j}_pos")
+            header.append(f"TL{j}_state")
+            header.append(f"TL{j}_timer")
+            j += 1
+        header = header + ["vehicle", "x", "v", "v_max", "a", "l", "w", "state"]
         csv_writer.writerow(header)
         #writer.writerow(["t", "light_pos", "light_state", "light_timer", "light_pos", "light_state", "light_timer", "vehicle", "x", "v", "v_max", "a", "status"])
 
@@ -306,6 +306,8 @@ with mp4_writer.saving(fig, "simulace.mp4", dpi=100):
                     round(u.v, 1),
                     round(u.v_max, 1),
                     round(u.a, 1),
+                    round(u.l, 1),
+                    round(u.w, 1),
                     u.state,
                 ])
             
