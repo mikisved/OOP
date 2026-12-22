@@ -225,16 +225,16 @@ class Truck(Vehicle):
 # ==========================================
 def factory(index):
     road = all_roads[index % len(all_roads)]
-    #road 
+    #road = random.choice(all_roads)
 
     if road.direction == 1:
         start_x = 0
     else: 
         start_x = road.length
-
-    #start_x = 0 if road.direction == 1 else road.length
+    #start_x = 0 if road.direction == 1 else road.length #alternativně
 
     new_vehicle_type=vehicle_types[index % len(vehicle_types)]
+    #new_vehicle_type = random.choice(vehicle_types) 
     first_letter = new_vehicle_type.__name__[0].upper()
     name = f"{first_letter}{index}"
 
@@ -254,6 +254,7 @@ t_max = 150
 dt = 1
 spawn = 20 #spawn rate, perioda generování vozů, při vysokém ratu nikdy nevznikne bezpečný odstup vozidel
 i=0 #i+1 je typ prvního vytvořeného vehicle
+random.seed(42)
 
 all_roads = []
 road1 = Road(length=1000, direction=1)
@@ -278,6 +279,10 @@ all_traffic_lights.append(trfl3)
 
 all_vehicles = []
 vehicle_types = [Bus, Car, Motorbike, Truck]
+
+# ==========================================
+# 5. BĚH SIMULACE
+# ==========================================
 
 #filename = f"simulation_{datetime.now().strftime('%H-%M-%S')}.csv" #viz import
 filename = "simulation_log.csv"
@@ -335,6 +340,6 @@ with open(filename, mode="w", newline="", encoding="utf-8") as f:
                 ])
         t+=dt   
                 
-#visualisation.create_video()
+visualisation.create_video()
 #teoreticky by to šlo bez této funkce a jen dát import sem, je to jednodušší ale taky primitivnější řešení, který by do budoucna mohlo dělat nepořádky
     
