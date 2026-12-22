@@ -4,9 +4,7 @@
 import csv
 from dataclasses import dataclass
 #from datetime import datetime #pro případ, že nechceme přepisovat stále jeden csv soubor, ale vytvořit další s časovým názvem.
-import imageio_ffmpeg
-import matplotlib.pyplot as plt
-from matplotlib.animation import FFMpegWriter
+import visualisation
 
 # ==========================================
 # 2. TŘÍDY (model simulace)
@@ -258,77 +256,55 @@ all_traffic_lights.append(trfl3)
 all_vehicles = []
 vehicle_types = [Bus, Car, Motorbike, Truck]
 
-plt.rcParams["animation.ffmpeg_path"] = imageio_ffmpeg.get_ffmpeg_exe()
-fig, ax = plt.subplots(figsize=(10, 3))
-
 #filename = f"simulation_{datetime.now().strftime('%H-%M-%S')}.csv" #viz import
 filename = "simulation_log.csv"
-mp4_writer = FFMpegWriter(fps=10)
-with mp4_writer.saving(fig, "simulace.mp4", dpi=100):
-    with open(filename, mode="w", newline="", encoding="utf-8") as f:
-        csv_writer = csv.writer(f, delimiter=";")
+with open(filename, mode="w", newline="", encoding="utf-8") as f:
+    csv_writer = csv.writer(f, delimiter=";")
 
-        header = ["t"]
-        j = 1
+    header = ["t"]
+    j = 1
+    for w in road1.traffic_light_list:
+        header.append(f"TL{j}_pos")
+        header.append(f"TL{j}_state")
+        header.append(f"TL{j}_timer")
+        j += 1
+    header = header + ["vehicle", "x", "v", "v_max", "a", "l", "w", "state"]
+    csv_writer.writerow(header)
+    #writer.writerow(["t", "light_pos", "light_state", "light_timer", "light_pos", "light_state", "light_timer", "vehicle", "x", "v", "v_max", "a", "status"])
+
+    while t <= t_max:
+        print("\nt =", t)
+        if t%spawn == 0:
+            i+=1
+            factory(i)
+
+        #for ligth in all_traffic_lights:
+        #    ligth.update(dt)
+
+        for road in all_roads:
+            road.step(dt)    
+
+        lights_data = []
         for w in road1.traffic_light_list:
-            header.append(f"TL{j}_pos")
-            header.append(f"TL{j}_state")
-            header.append(f"TL{j}_timer")
-            j += 1
-        header = header + ["vehicle", "x", "v", "v_max", "a", "l", "w", "state"]
-        csv_writer.writerow(header)
-        #writer.writerow(["t", "light_pos", "light_state", "light_timer", "light_pos", "light_state", "light_timer", "vehicle", "x", "v", "v_max", "a", "status"])
+            lights_data.append(w.position)
+            lights_data.append(w.state)
+            lights_data.append(w.timer)
 
-        while t <= t_max:
-            print("\nt =", t)
-            if t%spawn == 0:
-                i+=1
-                factory(i)
-
-            #for ligth in all_traffic_lights:
-            #    ligth.update(dt)
-
-            for road in all_roads:
-                road.step(dt)    
-
-            lights_data = []
-            for w in road1.traffic_light_list:
-                lights_data.append(w.position)
-                lights_data.append(w.state)
-                lights_data.append(w.timer)
-
-            for u in road1.road_list:
-                csv_writer.writerow([
-                    round(t, 1)
-                    ] + lights_data + [
-                    u.name,
-                    round(u.x, 1),
-                    round(u.v, 1),
-                    round(u.v_max, 1),
-                    round(u.a, 1),
-                    round(u.l, 1),
-                    round(u.w, 1),
-                    u.state,
-                ])
-            
-            ax.clear()
-            ax.axhline(0, color="gray", linewidth=2)
-
-            for w in road1.traffic_light_list:
-                ax.scatter(w.position, 0.25, color=w.state, s=150)
-
-            for u in road1.road_list:
-                ax.scatter(u.x, 0, color="black", s=80)
-                ax.text(u.x, -0.25, u.name, ha="center", fontsize=8)
-
-            ax.set_xlim(0, road1.length)
-            ax.set_ylim(-0.6, 0.6)
-            ax.set_title(f"t = {t:.1f} s")
-
-            mp4_writer.grab_frame()
-            plt.pause(0.05)
-
-            t+=dt   
-plt.ioff()
-plt.show() 
+        for u in road1.road_list:
+            csv_writer.writerow([
+                round(t, 1)
+                ] + lights_data + [
+                u.name,
+                round(u.x, 1),
+                round(u.v, 1),
+                round(u.v_max, 1),
+                round(u.a, 1),
+                round(u.l, 1),
+                round(u.w, 1),
+                u.state,
+            ])
+        t+=dt   
+                
+visualisation.create_video()
+#teoreticky by to šlo bez této funkce a jen dát import sem, je to jednodušší ale taky primitivnější řešení, který by do budoucna mohlo dělat nepořádky
     
