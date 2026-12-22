@@ -4,8 +4,9 @@
 import csv
 from dataclasses import dataclass
 #from datetime import datetime #pro případ, že nechceme přepisovat stále jeden csv soubor, ale vytvořit další s časovým názvem.
+import imageio_ffmpeg
 import matplotlib.pyplot as plt
-from matplotlib.animation import PillowWriter
+from matplotlib.animation import FFMpegWriter
 
 # ==========================================
 # 2. TŘÍDY (model simulace)
@@ -239,28 +240,31 @@ dt = 1
 spawn = 20 #spawn rate, perioda generování vozů, při vysokém ratu nikdy nevznikne bezpečný odstup vozidel
 i=2 #typ prvního vytvořeného vehicle
 
-road1 = Road(length=1000)
 all_roads = []
+road1 = Road(length=1000)
 all_roads.append(road1)
 
+all_traffic_lights=[]
 trfl1 = Traffic_light(position=200, green_duration=20, red_duration=10)
 road1.traffic_light_list.append(trfl1)
+all_traffic_lights.append(trfl1)
 trfl2 = Traffic_light_itelligent(position=500, detect_distance=100, green_duration=20, red_duration=40)
 road1.traffic_light_list.append(trfl2)
-all_traffic_lights=[]
-all_traffic_lights.append(trfl1)
 all_traffic_lights.append(trfl2)
+trfl3 = Traffic_light_itelligent(position=800, detect_distance=20, green_duration=20, red_duration=40, initial_state = "green")
+road1.traffic_light_list.append(trfl3)
+all_traffic_lights.append(trfl3)
 
-vehicle_types = [Bus, Car, Motorbike, Truck]
 all_vehicles = []
+vehicle_types = [Bus, Car, Motorbike, Truck]
 
-plt.ion()
+plt.rcParams["animation.ffmpeg_path"] = imageio_ffmpeg.get_ffmpeg_exe()
 fig, ax = plt.subplots(figsize=(10, 3))
 
 #filename = f"simulation_{datetime.now().strftime('%H-%M-%S')}.csv" #viz import
 filename = "simulation_log.csv"
-gif_writer = PillowWriter(fps=10)
-with gif_writer.saving(fig, "simulace.gif", dpi=100):
+mp4_writer = FFMpegWriter(fps=10)
+with mp4_writer.saving(fig, "simulace.mp4", dpi=100):
     with open(filename, mode="w", newline="", encoding="utf-8") as f:
         csv_writer = csv.writer(f, delimiter=";")
 
@@ -319,7 +323,7 @@ with gif_writer.saving(fig, "simulace.gif", dpi=100):
             ax.set_ylim(-0.6, 0.6)
             ax.set_title(f"t = {t:.1f} s")
 
-            gif_writer.grab_frame()
+            mp4_writer.grab_frame()
             plt.pause(0.05)
 
             t+=dt   
