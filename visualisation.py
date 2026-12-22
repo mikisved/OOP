@@ -14,6 +14,7 @@ def create_video():
     road_length = 1000
     fps = 5
     ylim=10
+    lane_width = 3
 
     plt.rcParams["animation.ffmpeg_path"] = imageio_ffmpeg.get_ffmpeg_exe()
 
@@ -27,16 +28,30 @@ def create_video():
 
     def draw_frame(t, lights, vehicles):
         ax.clear()
+        ax.axhline(lane_width, color="grey", linewidth=2, zorder=1)
         ax.axhline(0, color="grey", linewidth=2, zorder=1)
-        ax.axhline(-3, color="grey", linewidth=2, zorder=1)
+        ax.axhline(-lane_width, color="grey", linewidth=2, zorder=1)
 
         for pos, state in lights:
             ax.scatter(pos, 0, color=state, s=50, zorder=3)
 
-        for name, x, l, w in vehicles:
-            rect = Rectangle((x-l, -w-0.2), l , w, facecolor="black", edgecolor="grey", zorder=2)
+        for name, x, l, w, direction in vehicles:
+            if direction == 1:
+                ystart = -w-0.2
+                xstart = x-l
+                xtext = x-l/2
+                ytext = -lane_width - 0.5
+                va = "top"
+            else: 
+                ystart = 0.2
+                xstart = x
+                xtext = x+l /2 
+                ytext = lane_width + 0.5
+                va = "bottom"
+
+            rect = Rectangle((xstart, ystart), l , w, facecolor="black", edgecolor="grey", zorder=2)
             ax.add_patch(rect)
-            ax.text(x-l/2, -ylim*0.9, name, ha="center", fontsize=8)
+            ax.text(xtext, ytext, name, ha="center", va=va, fontsize=8)
 
         ax.set_xlim(0, road_length)
         ax.set_ylim(-ylim,ylim)
@@ -76,7 +91,8 @@ def create_video():
                 x = float(row["x"])
                 l = float(row["l"])
                 w = float(row["w"])
-                vehicles.append([name, x, l, w])
+                direction = float(row["direction"])
+                vehicles.append([name, x, l, w, direction])
 
             if current_t is not None:
                 draw_frame(current_t, lights, vehicles)

@@ -10,8 +10,9 @@ import visualisation
 # 2. TŘÍDY (model simulace)
 # ==========================================
 class Road:
-    def __init__(self, length):
+    def __init__(self, length, direction=1):
         self.length = length
+        self.direction = direction
         self.road_list=[]
         self.traffic_light_list=[]
 
@@ -23,12 +24,12 @@ class Road:
 
     def get_next_light(self, vehicle): 
         nearest_light = None
-        nearest_position = float("inf")
+        nearest_dist = float("inf")
         for w in self.traffic_light_list:
-            if w.position > vehicle.x:
-                if w.position < nearest_position:
-                    nearest_light = w
-                    nearest_position = w.position
+            dist = (w.position - vehicle.x) * vehicle.direction
+            if 0<dist<nearest_dist:
+                nearest_light = w
+                nearest_dist = dist
         return nearest_light
         
         #region sub
@@ -51,12 +52,10 @@ class Road:
             next_light = self.get_next_light(u)
             u.update(dt, ahead, next_light)
 
-            if u.x > self.length:
+            if u.x > self.length or u.x < 0:
                 self.remove_vehicle(u)
+                print(f"MAŽU {u.name}: x={u.x}, dir={u.direction}")
             i+=1
-        for w in self.traffic_light_list:
-            w.update(dt, self.road_list)
-
         #region
         """
         for i, u in enumerate(self.road_list[:]):
@@ -117,7 +116,7 @@ class Traffic_light_itelligent(Traffic_light):
             if not vehicles:
                 return False
             for v in vehicles:
-                dist = self.position - v.x
+                dist = (self.position - v.x) * v.direction
                 if isinstance(v, Bus) and 0 < dist <= self.detect_distance: #je vehicle bus?
                     return True
             return False
@@ -146,23 +145,26 @@ class Vehicle:
     v_max = 30 / 3.6 #maximum velocity
     v_min = 0
     base_v_max = 30 / 3.6 #pro opětovná zrychlení
-    def __init__(self, name, x=0, v=0):
+    def __init__(self, name, x=0, v=0, direction=1):
         self.name=name
         self.x=x
         self.v=v
         self.a=self.a_max
+        self.direction = direction
         self.state = "go"
+        print(f"{self.direction}")
 
     def move(self, dt):
         self.v = min(self.v+self.a*dt, self.v_max)
         self.v = max (self.v, self.v_min)
-        self.x += self.v*dt
+        self.x += self.v*dt*self.direction
 
     def vehicle_ahead_velocity(self, ahead):
         if ahead is None:
             return self.a_max
         safe_gap = self.v * 2 #běžně se doporučuje rozestup alespoň 2 vteřiny  
-        gap = ahead.x - ahead.l - self.x
+        gap = (ahead.x - self.x) * self.direction - ahead.l
+        #gap = ahead.x - ahead.l - self.x
         if gap < safe_gap:
             return (ahead.v - self.v)/2
 
@@ -172,20 +174,21 @@ class Vehicle:
         if next_light is None:
             return self.a_max
 
-        brake = next_light.position - 50
-        go = next_light.position - self.v * next_light.orange_duration/1.5
+        dist = (next_light.position - self.x) * self.direction
+        go_dist = self.v * next_light.orange_duration/1.5
+        #go = next_light.position - self.v * next_light.orange_duration/1.5
 
         if next_light.state_index == 2: #or self.x < brake
             self.state = "go"
-        elif (next_light.state_index != 2) and (brake <= self.x):
+        elif (next_light.state_index != 2) and (dist <= 50):
             self.state = "stop"
-            if (next_light.state_index == 3) and (next_light.change == 1) and self.x > go:
+            if (next_light.state_index == 3) and (next_light.change == 1) and (dist < go_dist):
                 self.state = "go"
 
         if self.state == "go":
             return self.a_max
         else:
-            return -(self.v**2) / (2*(next_light.position - self.x))
+            return -(self.v**2) / (2*(dist))
             #(2*(next_light.position - self.x - self.v/dt) / (dt)**2)
 
     def update(self, dt, ahead, next_light):
@@ -221,12 +224,26 @@ class Truck(Vehicle):
 # 3. POMOCNÉ FUNKCE
 # ==========================================
 def factory(index):
+    road = all_roads[index % len(all_roads)]
+    #road 
+
+    if road.direction == 1:
+        start_x = 0
+    else: 
+        start_x = road.length
+
+    #start_x = 0 if road.direction == 1 else road.length
+
     new_vehicle_type=vehicle_types[index % len(vehicle_types)]
     first_letter = new_vehicle_type.__name__[0].upper()
     name = f"{first_letter}{index}"
-    new_vehicle=new_vehicle_type(name=name, x=0, v=0)
+
+    new_vehicle=new_vehicle_type(name=name, x=start_x, v=0, direction=road.direction)
     all_vehicles.append(new_vehicle)
-    road1.add_vehicle(new_vehicle)
+
+    road.add_vehicle(new_vehicle)
+    print(road)
+    
     # road1.road_list.append(new_vehicle) #redundance, takto lze také přidávat prvky do seznamu, ale při větších projektech to je nepřehledné
 
 # ==========================================
@@ -239,18 +256,24 @@ spawn = 20 #spawn rate, perioda generování vozů, při vysokém ratu nikdy nev
 i=0 #i+1 je typ prvního vytvořeného vehicle
 
 all_roads = []
-road1 = Road(length=1000)
+road1 = Road(length=1000, direction=1)
 all_roads.append(road1)
+road2 = Road(length=1000, direction=-1)
+all_roads.append(road2)
+
 
 all_traffic_lights=[]
 trfl1 = Traffic_light(position=200, green_duration=20, red_duration=10)
 road1.traffic_light_list.append(trfl1)
+road2.traffic_light_list.append(trfl1)
 all_traffic_lights.append(trfl1)
 trfl2 = Traffic_light_itelligent(position=500, detect_distance=100, green_duration=20, red_duration=40)
 road1.traffic_light_list.append(trfl2)
+road2.traffic_light_list.append(trfl2)
 all_traffic_lights.append(trfl2)
 trfl3 = Traffic_light_itelligent(position=800, detect_distance=20, green_duration=20, red_duration=40, initial_state = "green")
 road1.traffic_light_list.append(trfl3)
+road2.traffic_light_list.append(trfl3)
 all_traffic_lights.append(trfl3)
 
 all_vehicles = []
@@ -268,12 +291,12 @@ with open(filename, mode="w", newline="", encoding="utf-8") as f:
         header.append(f"TL{j}_state")
         header.append(f"TL{j}_timer")
         j += 1
-    header = header + ["vehicle", "x", "v", "v_max", "a", "l", "w", "state"]
+    header = header + ["vehicle", "x", "v", "v_max", "a", "l", "w", "direction", "state"]
     csv_writer.writerow(header)
     #writer.writerow(["t", "light_pos", "light_state", "light_timer", "light_pos", "light_state", "light_timer", "vehicle", "x", "v", "v_max", "a", "status"])
 
     while t <= t_max:
-        print("\nt =", t)
+        #print("\nt =", t)
         if t%spawn == 0:
             i+=1
             factory(i)
@@ -281,30 +304,37 @@ with open(filename, mode="w", newline="", encoding="utf-8") as f:
         #for ligth in all_traffic_lights:
         #    ligth.update(dt)
 
+        active_vehicles = road1.road_list + road2.road_list
+
+        for w in all_traffic_lights:
+            w.update(dt, active_vehicles)
+
         for road in all_roads:
             road.step(dt)    
 
         lights_data = []
-        for w in road1.traffic_light_list:
+        for w in all_traffic_lights:
             lights_data.append(w.position)
             lights_data.append(w.state)
             lights_data.append(w.timer)
 
-        for u in road1.road_list:
-            csv_writer.writerow([
-                round(t, 1)
-                ] + lights_data + [
-                u.name,
-                round(u.x, 1),
-                round(u.v, 1),
-                round(u.v_max, 1),
-                round(u.a, 1),
-                round(u.l, 1),
-                round(u.w, 1),
-                u.state,
-            ])
+        for road in all_roads:
+            for u in road.road_list:
+                csv_writer.writerow([
+                    round(t, 1)
+                    ] + lights_data + [
+                    u.name,
+                    round(u.x, 1),
+                    round(u.v, 1),
+                    round(u.v_max, 1),
+                    round(u.a, 1),
+                    round(u.l, 1),
+                    round(u.w, 1),
+                    u.direction,
+                    u.state,
+                ])
         t+=dt   
                 
-visualisation.create_video()
+#visualisation.create_video()
 #teoreticky by to šlo bez této funkce a jen dát import sem, je to jednodušší ale taky primitivnější řešení, který by do budoucna mohlo dělat nepořádky
     
