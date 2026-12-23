@@ -1,0 +1,20 @@
+==================================================
+STATISTIKY SIMULACE
+==================================================
+Délka simulace:      300.0 s
+Celkem vozidel:      61
+Průměrná rychlost:   6.22 m/s (22.4 km/h)
+Počet zastavení:     31 (0.51 na vozidlo)
+Čas strávený stáním: 6.6 %
+
+--- Podle typu vozidla ---
+Bus        | ks: 18  | prům. v:  6.99 m/s (25.2 km/h) | zastavení: 2
+Car        | ks: 18  | prům. v:  5.90 m/s (21.2 km/h) | zastavení: 13
+Motorbike  | ks: 16  | prům. v:  6.36 m/s (22.9 km/h) | zastavení: 11
+Truck      | ks: 9   | prům. v:  4.57 m/s (16.5 km/h) | zastavení: 5
+
+--- Průjezdnost semaforů ---
+TL1 (x = 200 m): 42 vozidel (8.4 vozidel/min)
+TL2 (x = 500 m): 43 vozidel (8.6 vozidel/min)
+TL3 (x = 800 m): 43 vozidel (8.6 vozidel/min)
+==================================================
