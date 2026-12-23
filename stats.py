@@ -1,6 +1,7 @@
 import csv
+import os
 
-def show_stats(csv_file="simulation_log.csv"):
+def show_stats(csv_file="simulation_log.csv", txt_file="stats.txt"):
     type_names = { #takový slovník, nahrazuje dlouhý řetězec if name == "C" ...
         "C" : "Car",
         "B" : "Bus",
@@ -75,7 +76,7 @@ def show_stats(csv_file="simulation_log.csv"):
             prev_x[name] = x
     
     if total_rows == 0:
-        print("CSV soubor neobsahuje žádná data.")
+        lines.append("CSV soubor neobsahuje žádná data.")
         return
 
     # ==========================================
@@ -86,34 +87,44 @@ def show_stats(csv_file="simulation_log.csv"):
     stopped_pct = (stopped_rows / total_rows) * 100
     total_vehicles = len(prev_x)
 
-    print("\n" + "=" * 50)
-    print("STATISTIKY SIMULACE")
-    print("=" * 50)
-    print(f"Délka simulace:      {duration:.1f} s")
-    print(f"Celkem vozidel:      {total_vehicles}")
-    print(f"Průměrná rychlost:   {avg_v:.2f} m/s ({avg_v * 3.6:.1f} km/h)")
-    print(f"Počet zastavení:     {stops_total} ({stops_total / total_vehicles:.2f} na vozidlo)")
-    print(f"Čas strávený stáním: {stopped_pct:.1f} %")
+    lines = []
+    lines.append("=" * 50)
+    lines.append("STATISTIKY SIMULACE")
+    lines.append("=" * 50)
+    lines.append(f"Délka simulace:      {duration:.1f} s")
+    lines.append(f"Celkem vozidel:      {total_vehicles}")
+    lines.append(f"Průměrná rychlost:   {avg_v:.2f} m/s ({avg_v * 3.6:.1f} km/h)")
+    lines.append(f"Počet zastavení:     {stops_total} ({stops_total / total_vehicles:.2f} na vozidlo)")
+    lines.append(f"Čas strávený stáním: {stopped_pct:.1f} %")
 
-    print("\n--- Podle typu vozidla ---")
+    lines.append("\n--- Podle typu vozidla ---")
     for v_type in sorted(speeds_by_type.keys()):
         label = type_names.get(v_type, v_type)
         count = len(vehicles_by_type[v_type])
         type_avg_v = sum(speeds_by_type[v_type]) / len(speeds_by_type[v_type])
         type_stops = stops_by_type[v_type]
-        print(
+        lines.append(
             f"{label:<10} | ks: {count:<3} | "
             f"prům. v: {type_avg_v:5.2f} m/s ({type_avg_v * 3.6:4.1f} km/h) | "
             f"zastavení: {type_stops}"
         )
 
-    print("\n--- Průjezdnost semaforů ---")
+    lines.append("\n--- Průjezdnost semaforů ---")
     for tl_name, pos in lights_pos.items():
         passed = lights_passed[tl_name]
         per_min = (passed / duration) * 60 if duration > 0 else 0
-        print(f"{tl_name} (x = {pos:.0f} m): {passed} vozidel ({per_min:.1f} vozidel/min)")
-    print("=" * 50)
+        lines.append(f"{tl_name} (x = {pos:.0f} m): {passed} vozidel ({per_min:.1f} vozidel/min)")
+    lines.append("=" * 50)
 
+    report = "\n".join(lines)
+
+    #print("\n" + report)
+
+    with open(txt_file, mode="w", encoding="utf-8") as f:
+        f.write(report)
+
+    print(f"Statistiky uloženy do: {txt_file}")
+    os.startfile(txt_file)
 
 if __name__ == "__main__":
     show_stats()
