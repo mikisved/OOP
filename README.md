@@ -3,6 +3,9 @@ Vítejte u relativně jednoduchého dopravního simulátoru. Věřím, že na in
 
 Projekt se skládá z návodného README.md a ze 3 skriptů, výstupem jsou dva různé soubory.
 
+## Obecný popis projektu
+Jedná se o 1D simulaci provozu, tedy bez křižovatek. I takové scénaře ve světe existují, např. semafory na přechodu nebo světelné závory pro regulaci dopravy. Uživatel může tvořit vozidla o různých parametrech, ovlivňovat frekvenci vzniku, či zkusit řízení provozu různými semafory, jejichž parametry také lze měnit. Program následně vypočítá statistiky simulace a tyvtoří její vizualizaci. Pavdou však je, že vypovídající hodnota takto primitivní simulace je mizivá. Jak však již bylo naznačeno, v tomto případě platí "cesta je cíl".
+
 ## Požadavky
 1) Projekt byl tvořen při python verzi Python *3.14.8*, doporučuji tedy alespoň tuto verzi. Kompabilita se staršími verzemi nebyla zkoušena a není zaručena.
 2) Zapotřebí je stáhnou dvě knihovny pro vytvoření vizualizace:
@@ -20,9 +23,10 @@ Knihovny lze nainstalovat těmito příkazy do terminálu:
 - simulation.py
 - stats.py
 - visualisation.py 
-
 2) V terminálu se nyní musíte dostat ke složce. Pro uvedený příklad by příkaz vypadal takto: cd c:\Users\_jmeno uzivatele_\Documents\OOP
 3) Spusťte program pomocí příkazu v temrinálu: py simulaion.py
+
+Nejdříve je důležité spustit skript _simulation.py_, aby vznikl soubor csv (alternativně jej lze stáhnout z githubu). Když už csv soubor existuje, lze skripty _simulation.py_ a _visualisation.py_ spouštet samostatně z terminálu bez spuštění _simulation.py_.
 
 ## Popis skriptů a výstupů
 ### simulation.py
@@ -40,4 +44,10 @@ Skript pro tvorbu vizualizace. Prvotně je vytvořeno "okno" vizualizace, násle
 #### simulation.mp4
 Výstup skriptu _visualisation.py_. Jedná se o video zobrazující průběh simulace. Video je automaticky po dokončení skriptu otevřeno.
 
-<small>PS: v jednom ze skriptů je cizojačný "easter_egg", čistě pro potěšení autora:)</small>
+## Prohlášení o autorství
+Potvrzuji, že jsem daný projekt vyhotovil sám bez práce jiných osob. Při vytohovení bylo využito nástrojů umělé inteligence (AI), konkrétne Google Gemini, avšak v omezené míře. 
+Pro skript simulation.py bylo AI použito převážně pro konzultace (kde je vhodné začít, vysvětlit určité principy, najít chybu), nebyly však převzaty kusy kódu. Proto se pro zkušené programátory některé aspekty řešení mohou jevit jako ne úplně smysluplná. Při tvorbě zbylých dvou skriptů byla součinost s AI intenziovnější, avšak stále nešlo o bezhlavé přebírání kódu. I proto byl vývoj projektu pomalejší a může se zdát jako ne přiliš obsáhlý. 
+
+Obecně byla snada se vyhnout pokročilým funkcím, kterým já, jakožto nezkušený autor, nerozumím. V určitých případech (jako tvorba mp4) však bylo nutné sáhnout po komplexnějších řešení.
+
+<sub>PS: ve skriptech jsou schované cizojazyčné "easter_eggy", čistě pro potěšení autora:)</sub>
