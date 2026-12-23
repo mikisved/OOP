@@ -16,15 +16,15 @@ Jedná se o 1D simulaci provozu, tedy bez křižovatek. I takové scénaře ve s
 
 ### Návod na instalaci knihoven
 Knihovny lze nainstalovat těmito příkazy do terminálu:
-- pip install imageio-ffmpeg
-- pip install matplotlib
+- ```pip install imageio-ffmpeg```
+- ```ip install matplotlib```
 
 ## Návod na spuštění
 1) Stáhněte a uložte následující skripty do libovné složky ve vašem počítači (např. do složky "OOP" v "Documents" pod vaším profilem). Otevřete ať už defaultní terminál (Win + R → cmd), nebo terminál ve vašem vývojovém prostředí (např. VS Code).
 - simulation.py
 - stats.py
 - visualisation.py 
-2) V terminálu se nyní musíte dostat ke složce. Pro uvedený příklad by příkaz vypadal takto: `cd "C:\Users\<jmeno_uzivatele>\Documents\OOP"`
+2) V terminálu se nyní musíte dostat ke složce. Pro uvedený příklad by příkaz vypadal takto: ```cd "C:\Users\<jmeno_uzivatele>\Documents\OOP"```
 3) Spusťte program pomocí příkazu v temrinálu: py simulation.py
 
 Nejdříve je důležité spustit skript _simulation.py_, aby vznikl soubor csv (alternativně jej lze stáhnout z githubu). Když už csv soubor existuje, lze skripty _stats.py_ a _visualisation.py_ spouštet samostatně z terminálu bez spuštění _simulation.py_.
